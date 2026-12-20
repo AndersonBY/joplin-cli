@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, List
+from collections.abc import Mapping
 
-from joplin_cli.sdk.models import Note
+from joplin_cli.sdk.models import HttpTransport, JsonObject, Note
 from joplin_cli.sdk.pagination import collect_pages
 
 NOTE_DETAIL_FIELDS = "id,title,body,parent_id,is_todo,todo_completed"
@@ -10,10 +10,10 @@ NOTE_LIST_FIELDS = "id,title,parent_id,is_todo,todo_completed"
 
 
 class NotesService:
-    def __init__(self, http: Any) -> None:
+    def __init__(self, http: HttpTransport) -> None:
         self._http = http
 
-    def list(self, parent_id: str | None = None, limit: int | None = None) -> List[Note]:
+    def list(self, parent_id: str | None = None, limit: int | None = None) -> list[Note]:
         path = "notes" if parent_id is None else f"folders/{parent_id}/notes"
         params: dict[str, object] = {"fields": NOTE_LIST_FIELDS}
         if limit is not None:
@@ -22,7 +22,9 @@ class NotesService:
 
     def get(self, note_id: str) -> Note:
         return self._to_model(
-            self._http.get(f"notes/{note_id}", params={"fields": NOTE_DETAIL_FIELDS})
+            self._require_object(
+                self._http.get(f"notes/{note_id}", params={"fields": NOTE_DETAIL_FIELDS})
+            )
         )
 
     def create(
@@ -40,10 +42,12 @@ class NotesService:
                 "is_todo": is_todo if is_todo else None,
             }
         )
-        return self._to_model(self._http.post("notes", json=payload))
+        return self._to_model(self._require_object(self._http.post("notes", json=payload)))
 
-    def update(self, note_id: str, **changes: Any) -> Note:
-        return self._to_model(self._http.put(f"notes/{note_id}", json=_clean_payload(changes)))
+    def update(self, note_id: str, **changes: object) -> Note:
+        return self._to_model(
+            self._require_object(self._http.put(f"notes/{note_id}", json=_clean_payload(changes)))
+        )
 
     def append(self, note_id: str, content: str) -> Note:
         note = self.get(note_id)
@@ -68,17 +72,31 @@ class NotesService:
     def delete(self, note_id: str) -> None:
         self._http.delete(f"notes/{note_id}")
 
-    def _to_model(self, data: dict[str, Any]) -> Note:
+    def _require_object(self, data: object) -> JsonObject:
+        if not isinstance(data, dict):
+            raise TypeError(f"Expected JSON object for note response, got {type(data).__name__}")
+        return data
+
+    def _to_model(self, data: JsonObject) -> Note:
+        parent_raw = data.get("parent_id")
         return Note(
             id=str(data["id"]),
             title=str(data.get("title", "")),
             body=str(data.get("body", "")),
-            parent_id=data.get("parent_id"),
-            is_todo=int(data.get("is_todo", 0) or 0),
-            todo_completed=int(data.get("todo_completed", 0) or 0),
+            parent_id=str(parent_raw) if parent_raw is not None else None,
+            is_todo=_to_int(data.get("is_todo")),
+            todo_completed=_to_int(data.get("todo_completed")),
             raw=data,
         )
 
 
-def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
+def _to_int(value: object) -> int:
+    if value is None or isinstance(value, bool):
+        return int(value) if isinstance(value, bool) else 0
+    if isinstance(value, int | float | str):
+        return int(value) if value != "" else 0
+    return 0
+
+
+def _clean_payload(payload: Mapping[str, object]) -> JsonObject:
     return {key: value for key, value in payload.items() if value is not None}

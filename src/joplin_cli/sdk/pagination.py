@@ -1,21 +1,22 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
 
 from joplin_cli.sdk.errors import JoplinApiError
+from joplin_cli.sdk.models import HttpTransport, JsonObject
 
 
 def collect_pages(
-    http: Any,
+    http: HttpTransport,
     path: str,
-    params: dict[str, Any] | None = None,
+    params: Mapping[str, object] | None = None,
     total_limit: int | None = None,
-) -> list[Any]:
-    items: list[Any] = []
+) -> list[JsonObject]:
+    items: list[JsonObject] = []
     page = 1
 
     while total_limit is None or len(items) < total_limit:
-        request_params = dict(params or {})
+        request_params: dict[str, object] = dict(params or {})
         request_params["page"] = page
         response = http.get(path, params=request_params)
         page_items, has_more = _extract_page_data(response)
@@ -30,7 +31,7 @@ def collect_pages(
     return items
 
 
-def _extract_page_data(response: Any) -> tuple[list[Any], bool]:
+def _extract_page_data(response: object) -> tuple[list[JsonObject], bool]:
     if not isinstance(response, dict):
         raise JoplinApiError(
             "Joplin API pagination response was invalid.",
@@ -53,4 +54,4 @@ def _extract_page_data(response: Any) -> tuple[list[Any], bool]:
             cause="Expected the response has_more field to be a boolean.",
             try_this="Run `joplin-cli doctor` to confirm the local Joplin data API is healthy.",
         )
-    return page_items, has_more
+    return [item for item in page_items if isinstance(item, dict)], has_more

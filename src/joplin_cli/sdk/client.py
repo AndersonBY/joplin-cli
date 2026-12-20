@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from pathlib import Path
 
 import httpx
 
@@ -16,7 +16,7 @@ from joplin_cli.sdk.services.todos import TodosService
 
 
 class JoplinClient:
-    """SDK entry point. Services are added in later tasks."""
+    """SDK entry point bundling Joplin REST API services."""
 
     def __init__(
         self,
@@ -55,10 +55,20 @@ class JoplinClient:
     def auto(
         cls,
         *,
+        host: str | None = None,
+        port: int | None = None,
+        token: str | None = None,
+        profile: str | Path | None = None,
+        timeout: float | None = None,
         transport: httpx.BaseTransport | None = None,
-        **kwargs: Any,
     ) -> JoplinClient:
-        resolved = AuthResolver().resolve(**kwargs)
+        resolved = AuthResolver().resolve(
+            host=host,
+            port=port,
+            token=token,
+            profile=profile,
+            timeout=timeout,
+        )
         return cls(
             host=resolved.host,
             port=resolved.port,

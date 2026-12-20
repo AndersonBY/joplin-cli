@@ -2,13 +2,23 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import Protocol
 
 from joplin_cli.sdk.errors import JoplinConflictError, JoplinValidationError
+from joplin_cli.sdk.models import BatchDeleteResult, BatchPreviewItem, Note
+
+
+class _NotesDeleter(Protocol):
+    def delete(self, note_id: str) -> None: ...
+
+
+class _SearchRunner(Protocol):
+    def query(self, query: str) -> Sequence[Mapping[str, object] | Note]: ...
 
 
 class BatchService:
-    def __init__(self, *, notes: Any, search: Any, tags: Any) -> None:
+    def __init__(self, *, notes: _NotesDeleter, search: _SearchRunner, tags: object) -> None:
         self._notes = notes
         self._search = search
         self._tags = tags
@@ -20,13 +30,13 @@ class BatchService:
         dry_run: bool = False,
         confirm: str | None = None,
         yes: bool = False,
-    ) -> dict[str, Any]:
+    ) -> BatchDeleteResult:
         query = _validate_query(query)
         matches = self._search.query(query)
         count = len(matches)
         preview = [_preview_note(note) for note in matches]
         token = _confirmation_token(query, preview)
-        result = {
+        result: BatchDeleteResult = {
             "query": query,
             "count": count,
             "confirm": token,
@@ -50,22 +60,28 @@ class BatchService:
         for note in matches:
             self._notes.delete(_note_id(note))
 
-        return {**result, "deleted": True}
+        return {
+            "query": query,
+            "count": count,
+            "confirm": token,
+            "deleted": True,
+            "preview": preview,
+        }
 
 
-def _note_id(note: Any) -> str:
-    if isinstance(note, dict):
+def _note_id(note: Mapping[str, object] | Note) -> str:
+    if isinstance(note, Mapping):
         return str(note["id"])
     return str(note.id)
 
 
-def _preview_note(note: Any) -> dict[str, str]:
-    if isinstance(note, dict):
+def _preview_note(note: Mapping[str, object] | Note) -> BatchPreviewItem:
+    if isinstance(note, Mapping):
         return {"id": str(note["id"]), "title": str(note.get("title", ""))}
-    return {"id": str(note.id), "title": str(getattr(note, "title", ""))}
+    return {"id": str(note.id), "title": str(note.title)}
 
 
-def _confirmation_token(query: str, preview: list[dict[str, str]]) -> str:
+def _confirmation_token(query: str, preview: list[BatchPreviewItem]) -> str:
     payload = {
         "query": query,
         "ids": [note["id"] for note in preview],

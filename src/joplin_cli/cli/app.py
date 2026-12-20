@@ -1,6 +1,8 @@
-from collections.abc import Callable
-from typing import Any
+from __future__ import annotations
 
+from collections.abc import Callable
+
+import click
 import typer
 from typer.core import TyperGroup
 
@@ -8,8 +10,8 @@ from joplin_cli.cli.commands.alias import app as alias_app
 from joplin_cli.cli.commands.batch import app as batch_app
 from joplin_cli.cli.commands.config import app as config_app
 from joplin_cli.cli.commands.diagnostics import auth, doctor, status
-from joplin_cli.cli.commands.notes import app as notes_app
 from joplin_cli.cli.commands.notebooks import app as notebooks_app
+from joplin_cli.cli.commands.notes import app as notes_app
 from joplin_cli.cli.commands.resources import app as resources_app
 from joplin_cli.cli.commands.search import search
 from joplin_cli.cli.commands.tags import app as tags_app
@@ -20,7 +22,7 @@ from joplin_cli.sdk.errors import JoplinError
 
 
 class JoplinCliGroup(TyperGroup):
-    def invoke(self, ctx: Any) -> Any:
+    def invoke(self, ctx: click.Context) -> object:
         try:
             return super().invoke(ctx)
         except JoplinError as exc:
@@ -28,7 +30,7 @@ class JoplinCliGroup(TyperGroup):
             raise typer.Exit(exc.exit_code) from None
 
 
-def build_app(client_factory: Callable[..., Any] = JoplinClient.auto) -> typer.Typer:
+def build_app(client_factory: Callable[[], object] = JoplinClient.auto) -> typer.Typer:
     cli_app = typer.Typer(
         cls=JoplinCliGroup,
         help="Agent-friendly CLI for local Joplin desktop.",

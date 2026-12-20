@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from joplin_cli.sdk.auth import AuthResolver
 from joplin_cli.sdk.config import JoplinCliConfig
 from joplin_cli.sdk.errors import JoplinError
+from joplin_cli.sdk.models import AuthInspection, StatusReport
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 41184
@@ -17,9 +18,13 @@ def config_from_env() -> JoplinCliConfig:
     return JoplinCliConfig(Path(config_path)) if config_path else JoplinCliConfig()
 
 
-def build_status(client_factory: Any, *, config: JoplinCliConfig | None = None) -> dict[str, Any]:
+def build_status(
+    client_factory: Callable[[], object],
+    *,
+    config: JoplinCliConfig | None = None,
+) -> StatusReport:
     auth = _inspect_auth(config or config_from_env())
-    client = None
+    client: object | None = None
     server = "offline"
     error = ""
     token_status = auth["token"]
@@ -37,14 +42,14 @@ def build_status(client_factory: Any, *, config: JoplinCliConfig | None = None) 
     except JoplinError as exc:
         error = exc.message
         token_status = "missing" if exc.__class__.__name__ == "JoplinAuthError" else token_status
-    except Exception as exc:  # noqa: BLE001 - diagnostics must report failures, not crash.
+    except (OSError, RuntimeError, ValueError) as exc:
         error = str(exc)
     finally:
         close = getattr(client, "close", None)
         if callable(close):
             close()
 
-    status: dict[str, Any] = {
+    status: StatusReport = {
         "server": server,
         "host": auth["host"],
         "port": auth["port"],
@@ -56,7 +61,7 @@ def build_status(client_factory: Any, *, config: JoplinCliConfig | None = None) 
     return status
 
 
-def build_doctor(status: dict[str, Any]) -> str:
+def build_doctor(status: StatusReport) -> str:
     lines = [
         f"Joplin server: {status['server']}",
         f"Host: {status['host']}",
@@ -69,14 +74,14 @@ def build_doctor(status: dict[str, Any]) -> str:
     lines.extend(
         [
             "Next:",
-            '  joplin-cli notes list limit=10',
+            "  joplin-cli notes list limit=10",
             '  joplin-cli search query="..."',
         ]
     )
     return "\n".join(lines)
 
 
-def _inspect_auth(config: JoplinCliConfig) -> dict[str, Any]:
+def _inspect_auth(config: JoplinCliConfig) -> AuthInspection:
     resolver = AuthResolver(config)
     data = config.read()
     host = resolver._resolve_host(None, data)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
 
 import httpx
 
@@ -40,32 +40,32 @@ class JoplinHttpClient:
             self._raise_api_error("GET", "ping", response)
         return response.text
 
-    def get(self, path: str, *, params: dict[str, Any] | None = None) -> Any:
+    def get(self, path: str, *, params: Mapping[str, object] | None = None) -> object:
         return self.request("GET", path, params=params)
 
     def post(
         self,
         path: str,
         *,
-        params: dict[str, Any] | None = None,
-        json: Any | None = None,
-        data: Any | None = None,
-        files: Any | None = None,
-    ) -> Any:
+        params: Mapping[str, object] | None = None,
+        json: object | None = None,
+        data: object | None = None,
+        files: object | None = None,
+    ) -> object:
         return self.request("POST", path, params=params, json=json, data=data, files=files)
 
     def put(
         self,
         path: str,
         *,
-        params: dict[str, Any] | None = None,
-        json: Any | None = None,
-        data: Any | None = None,
-        files: Any | None = None,
-    ) -> Any:
+        params: Mapping[str, object] | None = None,
+        json: object | None = None,
+        data: object | None = None,
+        files: object | None = None,
+    ) -> object:
         return self.request("PUT", path, params=params, json=json, data=data, files=files)
 
-    def delete(self, path: str, *, params: dict[str, Any] | None = None) -> Any:
+    def delete(self, path: str, *, params: Mapping[str, object] | None = None) -> object:
         return self.request("DELETE", path, params=params)
 
     def request(
@@ -73,15 +73,15 @@ class JoplinHttpClient:
         method: str,
         path: str,
         *,
-        params: dict[str, Any] | None = None,
-        json: Any | None = None,
-        data: Any | None = None,
-        files: Any | None = None,
-    ) -> Any:
+        params: Mapping[str, object] | None = None,
+        json: object | None = None,
+        data: object | None = None,
+        files: object | None = None,
+    ) -> object:
         response = self._send(method, path, params=params, json=json, data=data, files=files)
         return self._decode_response(response)
 
-    def raw(self, path: str, *, params: dict[str, Any] | None = None) -> bytes:
+    def raw(self, path: str, *, params: Mapping[str, object] | None = None) -> bytes:
         response = self._send("GET", path, params=params)
         return response.content
 
@@ -99,23 +99,23 @@ class JoplinHttpClient:
         method: str,
         path: str,
         *,
-        params: dict[str, Any] | None = None,
-        json: Any | None = None,
-        data: Any | None = None,
-        files: Any | None = None,
+        params: Mapping[str, object] | None = None,
+        json: object | None = None,
+        data: object | None = None,
+        files: object | None = None,
     ) -> httpx.Response:
         clean_path = path.lstrip("/")
-        request_params = dict(params or {})
+        request_params: dict[str, object] = dict(params or {})
         request_params["token"] = self._token
 
         try:
             response = self._client.request(
                 method,
                 f"/{clean_path}",
-                params=request_params,
+                params=request_params,  # type: ignore[arg-type]
                 json=json,
-                data=data,
-                files=files,
+                data=data,  # type: ignore[arg-type]
+                files=files,  # type: ignore[arg-type]
             )
         except httpx.HTTPError:
             raise self._connection_error() from None
@@ -169,7 +169,7 @@ class JoplinHttpClient:
             return f"/{path} returned HTTP {response.status_code}: {body}"
         return f"/{path} returned HTTP {response.status_code}."
 
-    def _decode_response(self, response: httpx.Response) -> Any:
+    def _decode_response(self, response: httpx.Response) -> object:
         try:
             return response.json()
         except ValueError:

@@ -2,20 +2,19 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, List
 
-from joplin_cli.sdk.models import Resource
+from joplin_cli.sdk.models import HttpTransport, JsonObject, Resource
 from joplin_cli.sdk.pagination import collect_pages
 from joplin_cli.sdk.services._pagination import api_page_limit
 from joplin_cli.sdk.services.notes import NotesService
 
 
 class ResourcesService:
-    def __init__(self, http: Any) -> None:
+    def __init__(self, http: HttpTransport) -> None:
         self._http = http
         self._notes = NotesService(http)
 
-    def list(self, limit: int | None = None) -> List[Resource]:
+    def list(self, limit: int | None = None) -> list[Resource]:
         params = {"limit": api_page_limit(limit)}
         return [
             self._to_model(item)
@@ -23,7 +22,7 @@ class ResourcesService:
         ]
 
     def get(self, resource_id: str) -> Resource:
-        return self._to_model(self._http.get(f"resources/{resource_id}"))
+        return self._to_model(self._require_object(self._http.get(f"resources/{resource_id}")))
 
     def attach_file(self, note_id: str, path: Path, title: str | None = None) -> Resource:
         resource_title = title or path.name
@@ -31,7 +30,9 @@ class ResourcesService:
             data = {"props": json.dumps({"title": resource_title})}
             files = {"data": (path.name, file_handle)}
             resource = self._to_model(
-                self._http.request("POST", "resources", files=files, data=data)
+                self._require_object(
+                    self._http.request("POST", "resources", files=files, data=data)
+                )
             )
 
         self._append_resource_link(note_id, resource)
@@ -40,7 +41,10 @@ class ResourcesService:
     def download(self, resource_id: str) -> bytes:
         if hasattr(self._http, "raw"):
             return self._http.raw(f"resources/{resource_id}/file")
-        return self._http.get(f"resources/{resource_id}/file")
+        raw_content = self._http.get(f"resources/{resource_id}/file")
+        if not isinstance(raw_content, bytes):
+            raise TypeError(f"Expected bytes for resource download, got {type(raw_content).__name__}")
+        return raw_content
 
     def delete(self, resource_id: str) -> None:
         self._http.delete(f"resources/{resource_id}")
@@ -50,17 +54,27 @@ class ResourcesService:
         separator = "\n" if note.body else ""
         self._notes.update(note_id, body=f"{note.body}{separator}[](:/{resource.id})")
 
-    def _to_model(self, data: dict[str, Any]) -> Resource:
+    def _require_object(self, data: object) -> JsonObject:
+        if not isinstance(data, dict):
+            raise TypeError(f"Expected JSON object for resource response, got {type(data).__name__}")
+        return data
+
+    def _to_model(self, data: JsonObject) -> Resource:
+        mime_raw = data.get("mime") or data.get("mime_type")
         return Resource(
             id=str(data["id"]),
             title=str(data.get("title", "")),
-            mime=data.get("mime") or data.get("mime_type"),
+            mime=str(mime_raw) if mime_raw is not None else None,
             size=_optional_int(data.get("size")),
             raw=data,
         )
 
 
-def _optional_int(value: Any) -> int | None:
+def _optional_int(value: object) -> int | None:
     if value is None:
         return None
-    return int(value)
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int | float | str):
+        return int(value)
+    return None

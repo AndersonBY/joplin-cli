@@ -5,12 +5,11 @@ import io
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, is_dataclass
-from typing import Any
 
 from joplin_cli.sdk.errors import JoplinOutputError
 
 
-def render_output(data: Any, output_format: str = "text") -> str:
+def render_output(data: object, output_format: str = "text") -> str:
     normalized = normalize(data)
     output_format = output_format.lower()
 
@@ -29,7 +28,7 @@ def render_output(data: Any, output_format: str = "text") -> str:
     )
 
 
-def normalize(data: Any) -> Any:
+def normalize(data: object) -> object:
     if is_dataclass(data) and not isinstance(data, type):
         return normalize(asdict(data))
     if isinstance(data, Mapping):
@@ -39,7 +38,7 @@ def normalize(data: Any) -> Any:
     return data
 
 
-def _render_delimited(data: Any, *, delimiter: str) -> str:
+def _render_delimited(data: object, *, delimiter: str) -> str:
     rows = _as_rows(data)
     if not rows:
         return ""
@@ -58,7 +57,7 @@ def _render_delimited(data: Any, *, delimiter: str) -> str:
     return buffer.getvalue().rstrip("\n")
 
 
-def _collect_headers(rows: list[dict[str, Any]]) -> list[str]:
+def _collect_headers(rows: list[dict[str, str]]) -> list[str]:
     headers: list[str] = []
     seen: set[str] = set()
     for row in rows:
@@ -69,7 +68,7 @@ def _collect_headers(rows: list[dict[str, Any]]) -> list[str]:
     return headers
 
 
-def _render_text(data: Any) -> str:
+def _render_text(data: object) -> str:
     if isinstance(data, list):
         return "\n".join(_render_text_row(row) for row in data)
     if isinstance(data, Mapping):
@@ -79,35 +78,35 @@ def _render_text(data: Any) -> str:
     return str(data)
 
 
-def _render_text_row(row: Any) -> str:
+def _render_text_row(row: object) -> str:
     if isinstance(row, Mapping):
         return "\t".join(f"{key}: {_stringify(value)}" for key, value in row.items())
     return _stringify(row)
 
 
-def _as_rows(data: Any) -> list[dict[str, Any]]:
+def _as_rows(data: object) -> list[dict[str, str]]:
     if isinstance(data, list):
         return [_as_row(item) for item in data]
     if isinstance(data, Mapping):
         return [_as_row(data)]
     if data is None:
         return []
-    return [{"value": data}]
+    return [{"value": _stringify(data)}]
 
 
-def _as_row(item: Any) -> dict[str, Any]:
+def _as_row(item: object) -> dict[str, str]:
     if isinstance(item, Mapping):
         return {str(key): _stringify(value) for key, value in item.items()}
     return {"value": _stringify(item)}
 
 
-def _stringify(value: Any) -> str:
+def _stringify(value: object) -> str:
     if value is None:
         return ""
     if isinstance(value, str):
         return value
     if isinstance(value, Iterable) and not isinstance(value, bytes | bytearray | Mapping):
-        return json.dumps(value, ensure_ascii=False)
+        return json.dumps(list(value), ensure_ascii=False)
     if isinstance(value, Mapping):
-        return json.dumps(value, ensure_ascii=False)
+        return json.dumps(dict(value), ensure_ascii=False)
     return str(value)

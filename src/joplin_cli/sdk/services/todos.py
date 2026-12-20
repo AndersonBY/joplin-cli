@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import time
-from typing import Any, List
 
-from joplin_cli.sdk.models import Note
+from joplin_cli.sdk.models import HttpTransport, Note
 from joplin_cli.sdk.services.notes import NotesService
 
 
 class TodosService:
-    def __init__(self, http: Any) -> None:
+    def __init__(self, http: HttpTransport) -> None:
         self._notes = NotesService(http)
 
     def list(
@@ -16,7 +15,7 @@ class TodosService:
         open: bool = False,
         done: bool = False,
         limit: int | None = None,
-    ) -> List[Note]:
+    ) -> list[Note]:
         todos = [note for note in self._notes.list() if note.is_todo == 1]
         if open:
             todos = [note for note in todos if note.todo_completed == 0]
