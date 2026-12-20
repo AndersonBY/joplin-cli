@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import List, cast
 
 from joplin_cli.sdk.models import HttpTransport, JsonObject, Note
 from joplin_cli.sdk.pagination import collect_pages
@@ -13,7 +14,7 @@ class NotesService:
     def __init__(self, http: HttpTransport) -> None:
         self._http = http
 
-    def list(self, parent_id: str | None = None, limit: int | None = None) -> list[Note]:
+    def list(self, parent_id: str | None = None, limit: int | None = None) -> List[Note]:
         path = "notes" if parent_id is None else f"folders/{parent_id}/notes"
         params: dict[str, object] = {"fields": NOTE_LIST_FIELDS}
         if limit is not None:
@@ -75,7 +76,7 @@ class NotesService:
     def _require_object(self, data: object) -> JsonObject:
         if not isinstance(data, dict):
             raise TypeError(f"Expected JSON object for note response, got {type(data).__name__}")
-        return data
+        return cast(JsonObject, data)
 
     def _to_model(self, data: JsonObject) -> Note:
         parent_raw = data.get("parent_id")

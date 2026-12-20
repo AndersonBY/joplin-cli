@@ -65,31 +65,29 @@ class StatusReport(TypedDict):
     error: NotRequired[str]
 
 
-class HttpTransport(Protocol):
+class GetTransport(Protocol):
     def get(self, path: str, *, params: Mapping[str, object] | None = None) -> object: ...
 
+
+class HttpTransport(GetTransport, Protocol):
     def post(
         self,
         path: str,
         *,
-        params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
     ) -> object: ...
 
     def put(
         self,
         path: str,
         *,
-        params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
     ) -> object: ...
 
-    def delete(self, path: str, *, params: Mapping[str, object] | None = None) -> object: ...
+    def delete(self, path: str) -> object: ...
 
+
+class ResourceTransport(HttpTransport, Protocol):
     def request(
         self,
         method: str,
@@ -97,11 +95,9 @@ class HttpTransport(Protocol):
         *,
         params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
+        data: Mapping[str, object] | None = None,
+        files: Mapping[str, object] | None = None,
     ) -> object: ...
-
-    def raw(self, path: str, *, params: Mapping[str, object] | None = None) -> bytes: ...
 
 
 @dataclass

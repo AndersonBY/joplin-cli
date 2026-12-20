@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from typing import List
 
 from joplin_cli.sdk.models import HttpTransport, Note
 from joplin_cli.sdk.services.notes import NotesService
@@ -15,7 +16,7 @@ class TodosService:
         open: bool = False,
         done: bool = False,
         limit: int | None = None,
-    ) -> list[Note]:
+    ) -> List[Note]:
         todos = [note for note in self._notes.list() if note.is_todo == 1]
         if open:
             todos = [note for note in todos if note.todo_completed == 0]

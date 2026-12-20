@@ -1,4 +1,6 @@
 import pytest
+from typing import cast
+
 import httpx
 
 from joplin_cli.sdk.errors import (
@@ -27,7 +29,12 @@ def test_get_adds_token_and_decodes_json():
 
     result = client.get("notes")
 
-    assert result["items"][0]["id"] == "n1"
+    assert isinstance(result, dict)
+    payload = cast(dict[str, object], result)
+    items = payload.get("items")
+    assert isinstance(items, list)
+    first = cast(dict[str, object], items[0])
+    assert first.get("id") == "n1"
     assert "token=secret" in seen_url
 
 

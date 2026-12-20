@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import cast
 
 import httpx
+from httpx._types import QueryParamTypes, RequestData, RequestFiles
 
 from joplin_cli.sdk.errors import (
     JoplinApiError,
@@ -49,8 +51,8 @@ class JoplinHttpClient:
         *,
         params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
+        data: Mapping[str, object] | None = None,
+        files: Mapping[str, object] | None = None,
     ) -> object:
         return self.request("POST", path, params=params, json=json, data=data, files=files)
 
@@ -60,8 +62,8 @@ class JoplinHttpClient:
         *,
         params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
+        data: Mapping[str, object] | None = None,
+        files: Mapping[str, object] | None = None,
     ) -> object:
         return self.request("PUT", path, params=params, json=json, data=data, files=files)
 
@@ -75,8 +77,8 @@ class JoplinHttpClient:
         *,
         params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
+        data: Mapping[str, object] | None = None,
+        files: Mapping[str, object] | None = None,
     ) -> object:
         response = self._send(method, path, params=params, json=json, data=data, files=files)
         return self._decode_response(response)
@@ -101,8 +103,8 @@ class JoplinHttpClient:
         *,
         params: Mapping[str, object] | None = None,
         json: object | None = None,
-        data: object | None = None,
-        files: object | None = None,
+        data: Mapping[str, object] | None = None,
+        files: Mapping[str, object] | None = None,
     ) -> httpx.Response:
         clean_path = path.lstrip("/")
         request_params: dict[str, object] = dict(params or {})
@@ -112,10 +114,10 @@ class JoplinHttpClient:
             response = self._client.request(
                 method,
                 f"/{clean_path}",
-                params=request_params,  # type: ignore[arg-type]
+                params=cast(QueryParamTypes, request_params),
                 json=json,
-                data=data,  # type: ignore[arg-type]
-                files=files,  # type: ignore[arg-type]
+                data=cast(RequestData | None, data),
+                files=cast(RequestFiles | None, files),
             )
         except httpx.HTTPError:
             raise self._connection_error() from None
@@ -161,8 +163,9 @@ class JoplinHttpClient:
     def _error_cause(self, path: str, response: httpx.Response) -> str:
         body = self._decode_response(response)
         if isinstance(body, dict):
+            body_map = cast(dict[str, object], body)
             for key in ("error", "message"):
-                value = body.get(key)
+                value = body_map.get(key)
                 if isinstance(value, str) and value:
                     return f"/{path} returned HTTP {response.status_code}: {value}"
         if isinstance(body, str) and body:

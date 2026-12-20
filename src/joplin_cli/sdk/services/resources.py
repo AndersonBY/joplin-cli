@@ -2,19 +2,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import List, cast
 
-from joplin_cli.sdk.models import HttpTransport, JsonObject, Resource
+from joplin_cli.sdk.models import JsonObject, Resource, ResourceTransport
 from joplin_cli.sdk.pagination import collect_pages
 from joplin_cli.sdk.services._pagination import api_page_limit
 from joplin_cli.sdk.services.notes import NotesService
 
 
 class ResourcesService:
-    def __init__(self, http: HttpTransport) -> None:
+    def __init__(self, http: ResourceTransport) -> None:
         self._http = http
         self._notes = NotesService(http)
 
-    def list(self, limit: int | None = None) -> list[Resource]:
+    def list(self, limit: int | None = None) -> List[Resource]:
         params = {"limit": api_page_limit(limit)}
         return [
             self._to_model(item)
@@ -39,8 +40,9 @@ class ResourcesService:
         return resource
 
     def download(self, resource_id: str) -> bytes:
-        if hasattr(self._http, "raw"):
-            return self._http.raw(f"resources/{resource_id}/file")
+        raw_fn = getattr(self._http, "raw", None)
+        if callable(raw_fn):
+            return cast(bytes, raw_fn(f"resources/{resource_id}/file"))
         raw_content = self._http.get(f"resources/{resource_id}/file")
         if not isinstance(raw_content, bytes):
             raise TypeError(f"Expected bytes for resource download, got {type(raw_content).__name__}")
@@ -57,7 +59,7 @@ class ResourcesService:
     def _require_object(self, data: object) -> JsonObject:
         if not isinstance(data, dict):
             raise TypeError(f"Expected JSON object for resource response, got {type(data).__name__}")
-        return data
+        return cast(JsonObject, data)
 
     def _to_model(self, data: JsonObject) -> Resource:
         mime_raw = data.get("mime") or data.get("mime_type")

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from joplin_cli.sdk.models import HttpTransport, JsonObject
+from joplin_cli.sdk.models import GetTransport, JsonObject
 from joplin_cli.sdk.pagination import collect_pages
 from joplin_cli.sdk.services._pagination import api_page_limit
 
 
 class SearchService:
-    def __init__(self, http: HttpTransport) -> None:
+    def __init__(self, http: GetTransport) -> None:
         self._http = http
 
     def query(

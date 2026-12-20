@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from typing import Protocol
+from typing import Protocol, cast
 
 from joplin_cli.sdk.errors import JoplinConflictError, JoplinValidationError
 from joplin_cli.sdk.models import BatchDeleteResult, BatchPreviewItem, Note
@@ -71,13 +71,15 @@ class BatchService:
 
 def _note_id(note: Mapping[str, object] | Note) -> str:
     if isinstance(note, Mapping):
-        return str(note["id"])
+        note_map = cast(Mapping[str, object], note)
+        return str(note_map["id"])
     return str(note.id)
 
 
 def _preview_note(note: Mapping[str, object] | Note) -> BatchPreviewItem:
     if isinstance(note, Mapping):
-        return {"id": str(note["id"]), "title": str(note.get("title", ""))}
+        note_map = cast(Mapping[str, object], note)
+        return {"id": str(note_map["id"]), "title": str(note_map.get("title", ""))}
     return {"id": str(note.id), "title": str(note.title)}
 
 
